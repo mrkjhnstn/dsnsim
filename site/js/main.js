@@ -424,6 +424,32 @@ $('tour').addEventListener('click', () => setTour(!tour.on));
 canvas.addEventListener('pointerdown', () => { view.zoom = null; view.pullAt = 0; if (tour.on) setTour(false); });
 $('fs').addEventListener('click', toggleFs);
 function toggleFs() { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); }
+
+// Keep the screen awake (Screen Wake Lock API) while in full screen, or always with ?kiosk.
+// The browser drops the lock when the page is hidden, so it is requested again when the page
+// is visible; some browsers only grant it after a tap or key press, so those retry too.
+const KIOSK = params.has('kiosk');
+const wake = { lock: null, pending: false };
+async function syncWakeLock() {
+  const want = (KIOSK || !!document.fullscreenElement) && document.visibilityState === 'visible';
+  if (!('wakeLock' in navigator)) return;
+  if (want && !wake.lock && !wake.pending) {
+    wake.pending = true;
+    try {
+      wake.lock = await navigator.wakeLock.request('screen');
+      wake.lock.addEventListener('release', () => { wake.lock = null; });
+    } catch (e) { /* refused (e.g. no user gesture yet, battery saver): retried on the next event */ }
+    wake.pending = false;
+  } else if (!want && wake.lock) {
+    const l = wake.lock; wake.lock = null;
+    l.release().catch(() => {});
+  }
+}
+document.addEventListener('fullscreenchange', syncWakeLock);
+document.addEventListener('visibilitychange', syncWakeLock);
+addEventListener('pointerdown', syncWakeLock);
+addEventListener('keydown', syncWakeLock);
+syncWakeLock();
 addEventListener('keydown', (e) => {
   if (e.target.tagName === 'INPUT' && e.key !== ' ') return;
   const k = e.key.toLowerCase();
@@ -996,6 +1022,7 @@ function frame(nowMs) {
   const age = (w - generated) / 3600;
   const ageTxt = age < 1 ? `${Math.max(Math.round(age * 60), 0)} min` : age < 48 ? `${age.toFixed(0)} h` : `${(age / 24).toFixed(0)} days`;
   $('status').innerHTML = `Schedule and trajectories as of ${fmtDate(generated)} ${fmtTime(generated).slice(0, 5)} UTC (${ageTxt} ago)`
+    + (wake.lock ? ' · screen kept awake' : '')
     + (sel.pinned ? ` · timeline marks: ${objName(sel.pinned)}` : '')
     + (age > 12 ? ` <span class="warn">— data is ${ageTxt} old</span>` : '');
 

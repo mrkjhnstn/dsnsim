@@ -55,7 +55,8 @@ Static files in `site/`; no build step. `python3 -m dsnsim.serve` serves it and 
 - **Antenna list:** the ▸ triangle on DEEP SPACE NETWORK (key L) shows or hides it. Hidden by default on phones; the choice is remembered per device.
 - **Phones:** with the antenna list hidden, the Earth moves left (landscape) or up (portrait) to clear the info card. In portrait the view buttons get their own row and the info card opens as a sheet above the controls; in landscape the top bar stays on one line and the antenna list scrolls.
 - **Full screen:** F (not available in iPhone Safari, where the button is hidden).
-- **URL options:** `?t=2026-11-14T12:00:00Z` starts at a fixed time; `&view=MDSCC` starts on a complex; `&rate=600` sets the speed.
+- **Keep awake:** in full screen, or always when opened with `?kiosk`, the page asks the device to keep the screen on (Screen Wake Lock API). The status line says "screen kept awake" while it holds. On an iPad, Auto-Lock: Never in Settings is the most reliable backstop.
+- **URL options:** `?t=2026-11-14T12:00:00Z` starts at a fixed time; `&view=MDSCC` starts on a complex; `&rate=600` sets the speed. `?kiosk` keeps the screen awake.
 
 The viewer reloads the data files every 5 minutes, so it picks up hourly backend runs without a refresh.
 
