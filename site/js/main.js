@@ -185,9 +185,9 @@ const earthMat = new THREE.ShaderMaterial({
     varying vec2 vUv; varying vec3 vN; varying vec3 vP;
     void main() {
       float d = dot(normalize(vN), sunDir);
-      float day = smoothstep(-0.12, 0.22, d);
-      vec3 dc = texture2D(dayTex, vUv).rgb * (0.25 + 0.95 * max(d, 0.0));
-      vec3 nc = texture2D(nightTex, vUv).rgb * 1.3 + texture2D(dayTex, vUv).rgb * 0.11;
+      float day = smoothstep(-0.05, 0.05, d);   // twilight band about +-3 deg around the terminator
+      vec3 dc = texture2D(dayTex, vUv).rgb * (0.35 + 0.85 * max(d, 0.0));
+      vec3 nc = texture2D(nightTex, vUv).rgb * 1.4 + texture2D(dayTex, vUv).rgb * 0.06;
       vec3 c = mix(nc, dc, day);
       float rim = pow(1.0 - max(dot(normalize(cameraPosition - vP), normalize(vN)), 0.0), 3.0);
       c += vec3(0.25, 0.5, 1.0) * rim * (0.15 + 0.5 * day);
