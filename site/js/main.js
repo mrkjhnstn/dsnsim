@@ -22,6 +22,13 @@ const REGION_NAME = { heo: 'High Earth orbit', l1l2: 'Sun–Earth L1/L2', lunar:
 // Spacecraft this close (km) to a body are fanned out in a ring around its marker.
 const HOSTS = { moon: 7e4, mars: 1.5e5, mercury: 1e5, jupiter: 1.2e7 };
 const C_KM_S = 299792.458;
+// Spacecraft flying in close formation share one marker and label, like spacecraft at a planet;
+// clicking the group fans them out. Groups need at least two members in the schedule.
+const FORMATIONS = {
+  escapade: { name: 'ESCAPADE', members: ['ESCB', 'ESCG'] },
+  mms: { name: 'MMS', members: ['MMS1', 'MMS2', 'MMS3', 'MMS4'] },
+};
+const FORMATION_OF = Object.fromEntries(Object.entries(FORMATIONS).flatMap(([k, f]) => f.members.map((m) => [m, k])));
 // Local time zone of each complex; the locale picks the familiar abbreviation (PST, AEDT, CET).
 const COMPLEX_TZ = { GDSCC: ['America/Los_Angeles', 'en-US'], CDSCC: ['Australia/Sydney', 'en-AU'], MDSCC: ['Europe/Madrid', 'en-GB'] };
 const tzFormat = {};
@@ -299,6 +306,13 @@ function indexData() {
     mesh.scale.setScalar(size);
     scene.add(mesh);
     bodies.set(key, { key, size, mesh, km: new THREE.Vector3(), name: ephem.bodies[key]?.name || key, members: [], expanded: false, sx: 0, sy: 0, onScreen: false, label: makeLabel('body', ephem.bodies[key]?.name || key) });
+  }
+  for (const [key, f] of Object.entries(FORMATIONS)) {
+    if (bodies.has(key) || f.members.filter((m) => craft.has(m)).length < 2) continue;
+    const first = craft.get(f.members.find((m) => craft.has(m)));
+    const mesh = new THREE.Mesh(dotGeo, new THREE.MeshBasicMaterial({ color: first.mesh.material.color.getHex() }));
+    scene.add(mesh);
+    bodies.set(key, { key, size: 0.02, formation: true, mesh, km: new THREE.Vector3(), name: f.name, members: [], expanded: false, sx: 0, sy: 0, onScreen: false, label: makeLabel('body', f.name) });
   }
   $('tmin').textContent = `${fmtDate(tMin).slice(5)} ${fmtTime(tMin).slice(0, 5)}`;
   $('tmax').textContent = `${fmtDate(tMax).slice(5)} ${fmtTime(tMax).slice(0, 5)}`;
@@ -695,7 +709,7 @@ function cardHtml(obj, t) {
     if (nx) h += `<h4>NEXT</h4>${nextLine(nx, t, false)}`;
   } else if (obj.type === 'body') {
     const b = obj.ref, km = b.km.length();
-    const rows = b.members.map((c) => {
+    const rows = [...b.members].sort((p, q) => p.key.localeCompare(q.key)).map((c) => {
       const now = (actsByUser.get(c.key) || []).filter((a) => actState(a, t));
       const txt = now.length ? now.map((a) => { const st = actState(a, t); const up = st === 'track' && a.up.some(([p, q]) => t >= p && t < q);
         return `<span class="${st === 'track' ? (up ? 'up' : 'track') : st}">DSS-${a.dss} ${STATE_TXT[st]}${up ? ' · uplink' : ''}</span>`; }).join(', ') : '<span style="color:var(--dim)">not scheduled</span>';
@@ -844,6 +858,7 @@ function frame(nowMs) {
 
   // Bodies and spacecraft
   for (const b of bodies.values()) {
+    if (b.formation) continue;   // placed below, at the centre of its members
     const tr = trackFor(b.key);
     b.mesh.visible = !!(tr && interp(tr, t, b.km));
     if (b.mesh.visible) scaleKm(b.mesh.position.copy(b.km));
@@ -858,6 +873,13 @@ function frame(nowMs) {
     c.host = null;
     if (!c.visible) continue;
     scaleKm(c.pos.copy(c.km));
+    const fm = bodies.get(FORMATION_OF[c.key]);
+    if (fm) {
+      c.host = fm;
+      fm.members.push(c);
+      (groups.get(fm) ?? groups.set(fm, []).get(fm)).push(c);
+      continue;
+    }
     for (const key in HOSTS) {
       const b = bodies.get(key);
       if (b && b.mesh.visible && c.km.distanceTo(b.km) < HOSTS[key]) {
@@ -866,6 +888,17 @@ function frame(nowMs) {
         (groups.get(b) ?? groups.set(b, []).get(b)).push(c);
         break;
       }
+    }
+  }
+  for (const b of bodies.values()) {
+    if (!b.formation) continue;
+    b.km.set(0, 0, 0);
+    for (const c of b.members) b.km.add(c.km);
+    b.mesh.visible = b.members.length > 0;
+    if (b.mesh.visible) {
+      b.km.divideScalar(b.members.length);
+      scaleKm(b.mesh.position.copy(b.km));
+      b.mesh.scale.setScalar(0.003 * Math.max(camera.position.distanceTo(b.mesh.position), 1));
     }
   }
   // Orbiters and landers sit inside their body's marker at this scale. They are
