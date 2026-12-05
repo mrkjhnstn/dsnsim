@@ -48,7 +48,7 @@ Static files in `site/`; no build step. `python3 -m dsnsim.serve` serves it and 
 
 - **Timeline:** scrub, play/pause (space), reverse, speed steps, NOW (N). Faster than real time, playback loops: on reaching either end it returns to the current time and continues at the same speed.
 - **Views:** ALL, GOLDSTONE, CANBERRA, MADRID (keys 1–4). A complex view flies to the complex, holds 3 s, then pulls back over 10 s to the ALL distance; it follows the Earth's rotation and dims other links.
-- **Antenna list:** each complex header shows its local time (24 h, with zone abbreviation) at the displayed time.
+- **Antenna list:** each complex header shows its local day and time (e.g. "Sat Dec 5 14:28 PST", 24 h) at the displayed time.
 - **Details:** hover or click a spacecraft or antenna (or a status-board row) for a card with range, light time, current and next activity. Esc closes it.
 - **Timeline context:** with a card pinned, the scrub bar shows that antenna's, spacecraft's or planet's passes (cyan tracking, blue setup, gray teardown, amber busy). PREV PASS / NEXT PASS (keys `[` and `]`) jump between them.
 - **Auto-tour:** TOUR (T) cycles ALL and each complex for unattended display, showing a card for each spacecraft in contact (ALL view, expanding the Moon, Mercury, Mars or Jupiter group as needed) and for each antenna (complex views); any click on the scene stops it. `?tour` in the URL starts it automatically.

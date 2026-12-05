@@ -25,13 +25,20 @@ const C_KM_S = 299792.458;
 // Local time zone of each complex; the locale picks the familiar abbreviation (PST, AEDT, CET).
 const COMPLEX_TZ = { GDSCC: ['America/Los_Angeles', 'en-US'], CDSCC: ['Australia/Sydney', 'en-AU'], MDSCC: ['Europe/Madrid', 'en-GB'] };
 const tzFormat = {};
-function localTime(key, t) {   // 24 h HH:MM and zone abbreviation at the complex, for simulation time t
+function localTime(key, t) {   // e.g. "Sat Dec 5 14:28 PST" at the complex, for simulation time t
   const z = COMPLEX_TZ[key];
   if (!z) return '';
   try {
-    const f = tzFormat[key] ??= new Intl.DateTimeFormat(z[1], { timeZone: z[0], hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZoneName: 'short' });
-    const p = Object.fromEntries(f.formatToParts(new Date(t * 1000)).map((x) => [x.type, x.value]));
-    return `${p.hour}:${p.minute} ${p.timeZoneName}`;
+    // Date and time in en-US (fixed short names, e.g. "Sep" not "Sept"); zone name in the
+    // complex's own locale, which gives the familiar abbreviation (AEDT, CET).
+    const f = tzFormat[key] ??= [
+      new Intl.DateTimeFormat('en-US', { timeZone: z[0], weekday: 'short', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }),
+      new Intl.DateTimeFormat(z[1], { timeZone: z[0], timeZoneName: 'short' }),
+    ];
+    const d = new Date(t * 1000);
+    const p = Object.fromEntries(f[0].formatToParts(d).map((x) => [x.type, x.value]));
+    const tzName = f[1].formatToParts(d).find((x) => x.type === 'timeZoneName')?.value || '';
+    return `${p.weekday} ${p.month} ${p.day} ${p.hour}:${p.minute} ${tzName}`;
   } catch (e) { return ''; }
 }
 const COMPLEX_LABEL = { GDSCC: 'GOLDSTONE', CDSCC: 'CANBERRA', MDSCC: 'MADRID' };
