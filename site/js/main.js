@@ -22,6 +22,18 @@ const REGION_NAME = { heo: 'High Earth orbit', l1l2: 'Sun–Earth L1/L2', lunar:
 // Spacecraft this close (km) to a body are fanned out in a ring around its marker.
 const HOSTS = { moon: 7e4, mars: 1.5e5, mercury: 1e5, jupiter: 1.2e7 };
 const C_KM_S = 299792.458;
+// Local time zone of each complex; the locale picks the familiar abbreviation (PST, AEDT, CET).
+const COMPLEX_TZ = { GDSCC: ['America/Los_Angeles', 'en-US'], CDSCC: ['Australia/Sydney', 'en-AU'], MDSCC: ['Europe/Madrid', 'en-GB'] };
+const tzFormat = {};
+function localTime(key, t) {   // 24 h HH:MM and zone abbreviation at the complex, for simulation time t
+  const z = COMPLEX_TZ[key];
+  if (!z) return '';
+  try {
+    const f = tzFormat[key] ??= new Intl.DateTimeFormat(z[1], { timeZone: z[0], hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZoneName: 'short' });
+    const p = Object.fromEntries(f.formatToParts(new Date(t * 1000)).map((x) => [x.type, x.value]));
+    return `${p.hour}:${p.minute} ${p.timeZoneName}`;
+  } catch (e) { return ''; }
+}
 const COMPLEX_LABEL = { GDSCC: 'GOLDSTONE', CDSCC: 'CANBERRA', MDSCC: 'MADRID' };
 
 const $ = (id) => document.getElementById(id);
@@ -73,6 +85,31 @@ controls.maxDistance = 40;
 const resolution = new THREE.Vector2(1, 1);
 
 const BASE_FOV = 40;
+// Screen offset (px) of the scene centre: on small screens with the antenna list hidden, the Earth
+// moves left (landscape) or up (portrait) to clear the info card. Eased in the main loop.
+const shift = { target: [0, 0], cur: [0, 0], dirty: true };
+function updateShift() {
+  const w = innerWidth, h = innerHeight;
+  shift.target = [0, 0];
+  if (SMALL.matches && document.body.classList.contains('board-closed')) {
+    if (w >= h) shift.target = [(Math.min(280, w - 16) + 8) / 2, 0];
+    else {
+      const top = $('topbar').offsetHeight, cardTop = h - $('controls').offsetHeight - 6 - 0.42 * h;
+      shift.target = [0, Math.max(0, h / 2 - (top + cardTop) / 2)];
+    }
+  }
+  shift.dirty = true;
+}
+function applyShift() {
+  const [tx, ty] = shift.target, c = shift.cur;
+  if (Math.abs(tx - c[0]) < 0.3 && Math.abs(ty - c[1]) < 0.3 && !shift.dirty) return;
+  c[0] += (tx - c[0]) * 0.15; c[1] += (ty - c[1]) * 0.15;
+  if (Math.abs(tx - c[0]) < 0.3) c[0] = tx;
+  if (Math.abs(ty - c[1]) < 0.3) c[1] = ty;
+  shift.dirty = false;
+  if (!c[0] && !c[1]) camera.clearViewOffset();
+  else camera.setViewOffset(innerWidth, innerHeight, c[0], c[1], innerWidth, innerHeight);
+}
 function resize() {
   const w = innerWidth, h = innerHeight;
   renderer.setSize(w, h, false);
@@ -85,6 +122,7 @@ function resize() {
   const root = document.documentElement.style;
   root.setProperty('--top', `${$('topbar').offsetHeight}px`);
   root.setProperty('--bottom', `${$('controls').offsetHeight}px`);
+  updateShift();
 }
 addEventListener('resize', resize);
 addEventListener('orientationchange', () => setTimeout(resize, 300));
@@ -96,6 +134,7 @@ const SMALL = matchMedia('(max-width: 760px), (max-height: 500px)');
 function setBoard(open, remember = true) {
   document.body.classList.toggle('board-closed', !open);
   $('brand').setAttribute('aria-expanded', String(open));
+  updateShift();
   if (remember) try { localStorage.setItem('dsnsim.board', open ? '1' : '0'); } catch (e) { /* storage unavailable */ }
 }
 {
@@ -298,7 +337,7 @@ slider.addEventListener('change', () => { scrubbing = false; slider.blur(); });
 slider.addEventListener('input', () => { clock.live = false; setTime(tMin + (slider.value / 1000) * (tMax - tMin)); syncButtons(); });
 
 // ---------------------------------------------------------------- views
-const view = { focus: 'ALL', fly: null, zoom: null };   // zoom: radial distance change, keeps direction
+const view = { focus: 'ALL', fly: null, zoom: null, pullAt: 0 };   // pullAt: when to start pulling back from a complex   // zoom: radial distance change, keeps direction
 const tmpV = new THREE.Vector3(), tmpV2 = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0);
 function viewTarget(key, out) {
   if (key === 'ALL') {
@@ -315,6 +354,8 @@ function setView(key) {
   if (view.focus === key && !view.fly && key !== 'ALL') return;
   view.focus = key;
   view.zoom = null;
+  // A complex view holds the close-up briefly after the 1.8 s fly-in, then pulls back to the ALL distance.
+  view.pullAt = key === 'ALL' ? 0 : performance.now() + 1800 + TOUR_HOLD_S * 1000;
   view.fly = { t0: performance.now(), from: camera.position.clone(), dur: 1800, to: key === 'ALL' ? viewTarget('ALL', new THREE.Vector3()) : null };
   document.querySelectorAll('#views [data-view]').forEach((b) => b.classList.toggle('on', b.dataset.view === key));
 }
@@ -330,7 +371,7 @@ const TOUR_CARD_S = { ALL: 5, complex: 6 };
 // to the ALL distance, so the complex stays in view along with its spacecraft.
 const TOUR_HOLD_S = 3, TOUR_PULL_S = 10, ALL_DIST = 15;
 const REGION_ORDER = ['heo', 'lunar', 'l1l2', 'mars', 'mercury', 'helio', 'outer'];
-const tour = { on: false, i: 0, start: 0, next: 0, k: -1, picked: false, list: [], pullAt: 0, spin: false };   // spin: slow rotation in a complex view, from the pull-back on
+const tour = { on: false, i: 0, start: 0, next: 0, k: -1, picked: false, list: [], spin: false };   // spin: slow rotation in a complex view, from the pull-back on
 function craftInContact() {
   const t = clock.t, out = [];
   for (const c of craft.values()) {
@@ -348,7 +389,6 @@ function tourStep(i, nowMs) {
   const dwell = tour.list.length ? TOUR_LEAD_S[kind] + tour.list.length * TOUR_CARD_S[kind] : TOUR_ALL_S;
   tour.next = nowMs + dwell * 1000;
   tour.spin = false;
-  tour.pullAt = kind === 'complex' ? nowMs + 1800 + TOUR_HOLD_S * 1000 : 0;   // after the 1.8 s fly-in
   if (tour.picked) { select(null); tour.picked = false; }
   setView(key);
 }
@@ -360,7 +400,7 @@ function setTour(on) {
   else if (tour.picked) { select(null); tour.picked = false; }
 }
 $('tour').addEventListener('click', () => setTour(!tour.on));
-canvas.addEventListener('pointerdown', () => { view.zoom = null; if (tour.on) setTour(false); });
+canvas.addEventListener('pointerdown', () => { view.zoom = null; view.pullAt = 0; if (tour.on) setTour(false); });
 $('fs').addEventListener('click', toggleFs);
 function toggleFs() { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); }
 addEventListener('keydown', (e) => {
@@ -525,7 +565,7 @@ function updateBoard(states) {
   boardAt = now;
   let html = '';
   for (const [key, cx] of complexes) {
-    html += `<h3>${COMPLEX_LABEL[key] || key}</h3>`;
+    html += `<h3><span>${COMPLEX_LABEL[key] || key}</span><span class="lt">${localTime(key, clock.t)}</span></h3>`;
     const dimmed = view.focus !== 'ALL' && view.focus !== key ? ' dimmed' : '';
     for (const a of cx.antennas) {
       const { state, acts } = states.get(a.dss);
@@ -767,9 +807,9 @@ function frame(nowMs) {
     camera.position.copy(view.fly.from).normalize().lerp(tmpV.normalize(), e).normalize().multiplyScalar(r);
     if (u >= 1) view.fly = null;
   }
-  if (tour.on && tour.pullAt && nowMs >= tour.pullAt && !view.fly) {
-    tour.pullAt = 0;
-    tour.spin = true;   // rotate slowly as in the ALL view, so links to this complex separate
+  if (view.pullAt && nowMs >= view.pullAt && !view.fly) {
+    view.pullAt = 0;
+    if (tour.on) tour.spin = true;   // in the tour, also rotate slowly so links to this complex separate
     view.zoom = { t0: nowMs, from: camera.position.length(), to: ALL_DIST, dur: TOUR_PULL_S * 1000 };
   }
   if (view.zoom) {   // runs alongside the rotation-following above, so the complex stays put
@@ -868,6 +908,7 @@ function frame(nowMs) {
     c.mesh.scale.setScalar((c.active ? 0.0034 : 0.0022) * Math.max(camera.position.distanceTo(c.pos), 1));
   }
 
+  applyShift();
   renderer.render(scene, camera);
 
   // Labels
