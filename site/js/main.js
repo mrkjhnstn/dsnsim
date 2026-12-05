@@ -719,7 +719,7 @@ function cardHtml(obj, t) {
     h += `<h2>${esc(b.name)}</h2><div class="sub">${b.members.length} spacecraft · ${n} in contact</div>`;
     h += `<div class="kv"><span>Range</span><span>${fmtRange(km)}</span><span>Light time</span><span>${fmtLight(km / C_KM_S)} one way</span></div>`;
     h += `<h4>SPACECRAFT</h4>${rows.join('')}`;
-    h += `<div class="note">${sel.pinned ? 'Click a spacecraft for details. Click the planet again or press Esc to collapse.' : 'Click to expand.'}</div>`;
+    h += `<div class="note">${sel.pinned ? `Click a spacecraft for details. Click the ${b.formation ? 'group' : 'planet'} again or press Esc to collapse.` : 'Click to expand.'}</div>`;
   } else {
     const a = obj.ref;
     h += `<h2>DSS-${a.dss}</h2><div class="sub">${a.cfg.size_m} m · ${esc(schedule.complexes[a.complex].name)}</div>`;
