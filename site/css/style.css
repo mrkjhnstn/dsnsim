@@ -58,8 +58,9 @@ button.on { background: rgba(79, 216, 255, 0.18); border-color: var(--track); co
 
 /* Status board */
 #board { position: fixed; left: calc(18 * var(--u)); top: calc(var(--top) + var(--gap)); width: calc(250 * var(--u)); max-height: calc(100dvh - var(--top) - var(--bottom) - 2 * var(--gap)); overflow-y: auto; overscroll-behavior: contain; font: calc(11 * var(--u)) var(--mono); background: var(--panel); border: calc(1 * var(--u)) solid var(--line); border-radius: calc(6 * var(--u)); padding: calc(10 * var(--u)) calc(12 * var(--u)); backdrop-filter: blur(calc(6 * var(--u))); }
-#board h3 { margin: calc(8 * var(--u)) 0 calc(4 * var(--u)); font: 600 calc(10 * var(--u)) var(--sans); letter-spacing: 0.16em; color: var(--dim); }
+#board h3 { margin: calc(10 * var(--u)) 0 calc(5 * var(--u)); font: 600 calc(10 * var(--u)) var(--sans); letter-spacing: 0.16em; color: var(--dim); }
 #board h3 { display: flex; justify-content: space-between; align-items: baseline; }
+#board h3 > span:first-child { font-size: calc(13.5 * var(--u)); letter-spacing: 0.14em; color: var(--text); }
 #board h3 .lt { font: calc(10 * var(--u)) var(--mono); letter-spacing: 0.02em; color: var(--text); }
 #board h3:first-child { margin-top: 0; }
 #board .row { display: grid; grid-template-columns: calc(8 * var(--u)) calc(46 * var(--u)) 1fr auto; gap: calc(7 * var(--u)); align-items: center; padding: calc(1.5 * var(--u)) 0; }
@@ -105,7 +106,7 @@ button.on { background: rgba(79, 216, 255, 0.18); border-color: var(--track); co
 }
 
 /* Info card and selection */
-#card { position: fixed; right: calc(18 * var(--u)); top: calc(var(--top) + var(--gap)); width: calc(300 * var(--u)); max-height: calc(100dvh - var(--top) - var(--bottom) - 2 * var(--gap)); overflow-y: auto; overscroll-behavior: contain; font: calc(11 * var(--u)) var(--mono); background: var(--panel); border: calc(1 * var(--u)) solid var(--line); border-radius: calc(6 * var(--u)); padding: calc(12 * var(--u)) calc(14 * var(--u)); backdrop-filter: blur(calc(6 * var(--u))); }
+#card { position: fixed; right: calc(18 * var(--u)); top: calc(var(--top) + var(--gap)); width: calc(250 * var(--u)); max-height: calc(100dvh - var(--top) - var(--bottom) - 2 * var(--gap)); overflow-y: auto; overscroll-behavior: contain; font: calc(11 * var(--u)) var(--mono); background: var(--panel); border: calc(1 * var(--u)) solid var(--line); border-radius: calc(6 * var(--u)); padding: calc(12 * var(--u)) calc(12 * var(--u)); backdrop-filter: blur(calc(6 * var(--u))); }
 #card[hidden] { display: none; }
 #card.pinned { border-color: rgba(160, 200, 255, 0.6); }
 #card h2 { margin: 0; font: 600 calc(15 * var(--u)) var(--sans); letter-spacing: 0.04em; color: #fff; padding-right: calc(20 * var(--u)); }
@@ -158,7 +159,7 @@ button { white-space: nowrap; }
   .clock #date { grid-area: date; font-size: calc(10 * var(--u)); }
   button { font-size: calc(10 * var(--u)); letter-spacing: 0.05em; padding: calc(6 * var(--u)) calc(8 * var(--u)); }
   #board { left: max(calc(8 * var(--u)), env(safe-area-inset-left)); width: min(calc(250 * var(--u)), calc(100vw - calc(16 * var(--u)))); padding: calc(8 * var(--u)) calc(10 * var(--u)); }
-  #card { right: max(calc(8 * var(--u)), env(safe-area-inset-right)); width: min(calc(280 * var(--u)), calc(100vw - calc(16 * var(--u)))); padding: calc(10 * var(--u)) calc(12 * var(--u)); }
+  #card { right: max(calc(8 * var(--u)), env(safe-area-inset-right)); width: min(calc(250 * var(--u)), calc(100vw - calc(16 * var(--u)))); padding: calc(10 * var(--u)) calc(12 * var(--u)); }
   #controls { padding-top: calc(16 * var(--u)); gap: calc(4 * var(--u)) calc(12 * var(--u)); }
   #controls .buttons { gap: calc(4 * var(--u)); }
   #controls .sep { width: calc(2 * var(--u)); }
@@ -193,3 +194,7 @@ button { white-space: nowrap; }
 .clock { white-space: nowrap; flex: none; }
 #views { margin-left: auto; }
 body.stack-controls #controls { grid-template-columns: 1fr; }
+
+/* Lines that should fit the 250 px panels on one line: legend hint, elevation summary. */
+#board .legend .tight { letter-spacing: -0.05em; }
+#card .tight { letter-spacing: -0.03em; }

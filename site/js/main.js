@@ -110,7 +110,7 @@ function updateShift() {
   const w = innerWidth, h = innerHeight;
   shift.target = [0, 0];
   if (SMALL.matches && document.body.classList.contains('board-closed')) {
-    if (w >= h) shift.target = [(Math.min(280 * ui.scale, w - 16) + 8) / 2, 0];
+    if (w >= h) shift.target = [(Math.min(250 * ui.scale, w - 16) + 8) / 2, 0];
     else {
       const top = $('topbar').offsetHeight, cardTop = h - $('controls').offsetHeight - 6 - 0.42 * h;
       shift.target = [0, Math.max(0, h / 2 - (top + cardTop) / 2)];
@@ -654,7 +654,7 @@ function updateBoard(states) {
       html += `<div data-dss="${a.dss}" class="row ${state}${up ? ' up' : ''}${dimmed}"><span class="dot"></span><span class="dss"><b>${a.dss}</b> ${a.cfg.size_m}</span><span class="who" title="${main.map((x) => x.activity).join(', ')}">${who || '—'}</span><span class="st">${st}</span></div>`;
     }
   }
-  html += `<div class="legend"><i style="background:#4fd8ff"></i>tracking &nbsp; <i style="background:#ffb347"></i>uplink<br><i style="background:#f0a030"></i>busy<br><i class="dash" style="color:#7aa2ff"></i>setup: line extends to BOT<br><i class="dot" style="color:#9aa4b5"></i>teardown: line retracts<br>distance scale is logarithmic<br>click a spacecraft, antenna or planet for details</div>`;
+  html += `<div class="legend"><i style="background:#4fd8ff"></i>tracking &nbsp; <i style="background:#ffb347"></i>uplink &nbsp; <i style="background:#f0a030"></i>busy<br><i class="dash" style="color:#7aa2ff"></i>setup: line extends to BOT<br><i class="dot" style="color:#9aa4b5"></i>teardown: line retracts<br>distance scale is logarithmic<br><span class="tight">click a s/c, antenna or planet for details</span></div>`;
   if (html !== boardHtml) { boardHtml = html; $('board').innerHTML = html; }   // rebuild only on change, so rows stay clickable
 }
 $('board').addEventListener('click', (e) => {
@@ -738,11 +738,11 @@ function actLine(act, t, withUser) {
   const who = withUser ? `<b>${esc(act.user)}</b> ${esc(ephem.missions[act.user]?.name || '')}<br>` : `<b>DSS-${act.dss}</b> `;
   let h = `<div class="item">${who}<span class="${st === 'track' ? (up ? 'up' : 'track') : st === 'busy' ? 'busy' : st}">${STATE_TXT[st]}${st === 'track' ? (up ? ' · uplink + downlink' : ' · downlink') : ''}</span>`;
   h += `<br>${esc(act.activity)}${act.assoc_type && act.assoc_type !== 'SSPA' ? ` · ${act.assoc_type}` : ''}`;
-  if (act.kind === 'track') h += `<br>BOT ${hm(act.t[1])} · EOT ${hm(act.t[2])} (${rel(act.t[2] - t)})`;
+  if (act.kind === 'track') h += `<br>BOT ${hm(act.t[1])}<br>EOT ${hm(act.t[2])} (${rel(act.t[2] - t)})`;
   else h += `<br>${hm(act.t[0])} to ${hm(act.t[3])} (ends ${rel(act.t[3] - t)})`;
   if (act.below_horizon) h += `<br><span class="busy">no spacecraft in view; shown as busy</span>`;
   else if (act.kind === 'track' && !act.hasTraj) h += `<br><span class="busy">no trajectory available</span>`;
-  else if (act.el) h += `<br>elevation BOT / mid / EOT: ${act.el.map((x) => (x == null ? '–' : `${Math.round(x)}°`)).join(' / ')}`;
+  else if (act.el) h += `<br><span class="tight">elevation BOT/mid/EOT: ${act.el.map((x) => (x == null ? '–' : `${Math.round(x)}°`)).join('/')}</span>`;
   return `${h}</div>`;
 }
 function nextLine(act, t, withUser) {
@@ -781,7 +781,11 @@ function cardHtml(obj, t) {
     const a = obj.ref;
     h += `<h2>DSS-${a.dss}</h2><div class="sub">${a.cfg.size_m} m · ${esc(schedule.complexes[a.complex].name)}</div>`;
     const now = a.acts.filter((x) => actState(x, t));
-    h += `<h4>NOW</h4>${now.length ? now.map((x) => actLine(x, t, true)).join('') : '<div class="item">idle — nothing scheduled</div>'}`;
+    // Day-long (24 h or more) DSN/DSS work is listed compactly, one line each, without times.
+    const allDay = (x) => x.kind === 'busy' && ['DSN', 'DSS'].includes(x.user) && x.t[3] - x.t[0] >= 86400 - 60;
+    const long = now.filter(allDay), rest = now.filter((x) => !allDay(x));
+    const longHtml = long.length ? `<div class="item">${long.map((x) => `<b>${esc(x.user)}</b> – ${esc(x.activity)}`).join('<br>')}</div>` : '';
+    h += `<h4>NOW</h4>${now.length ? longHtml + rest.map((x) => actLine(x, t, true)).join('') : '<div class="item">idle — nothing scheduled</div>'}`;
     const nx = a.acts.filter((x) => x.t[0] > t).sort((p, q) => p.t[0] - q.t[0])[0];
     if (nx) h += `<h4>NEXT</h4>${nextLine(nx, t, true)}`;
   }
