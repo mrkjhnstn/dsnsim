@@ -52,6 +52,10 @@ const COMPLEX_LABEL = { GDSCC: 'GOLDSTONE', CDSCC: 'CANBERRA', MDSCC: 'MADRID' }
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
+// Interface scale (text, panels, labels, markers). 1 = normal; larger for screens read from a distance.
+// Set by the Aa button or +/- keys (remembered per device), or by ?scale=1.5 in the URL.
+const UI_STEPS = [1, 1.25, 1.5, 2, 2.5];
+const ui = { scale: 1 };
 
 // ---------------------------------------------------------------- math helpers
 const eciToThree = (p, out = new THREE.Vector3()) => out.set(p[0], p[2], -p[1]);
@@ -106,7 +110,7 @@ function updateShift() {
   const w = innerWidth, h = innerHeight;
   shift.target = [0, 0];
   if (SMALL.matches && document.body.classList.contains('board-closed')) {
-    if (w >= h) shift.target = [(Math.min(280, w - 16) + 8) / 2, 0];
+    if (w >= h) shift.target = [(Math.min(280 * ui.scale, w - 16) + 8) / 2, 0];
     else {
       const top = $('topbar').offsetHeight, cardTop = h - $('controls').offsetHeight - 6 - 0.42 * h;
       shift.target = [0, Math.max(0, h / 2 - (top + cardTop) / 2)];
@@ -135,6 +139,8 @@ function resize() {
   // Panels fit between the top bar and the controls, whatever their heights on this screen.
   const root = document.documentElement.style;
   root.setProperty('--top', `${$('topbar').offsetHeight}px`);
+  const btns = document.querySelector('#controls .buttons');
+  document.body.classList.toggle('stack-controls', !!btns && btns.scrollWidth > w * 0.5);
   root.setProperty('--bottom', `${$('controls').offsetHeight}px`);
   updateShift();
 }
@@ -423,6 +429,27 @@ function setTour(on) {
 $('tour').addEventListener('click', () => setTour(!tour.on));
 canvas.addEventListener('pointerdown', () => { view.zoom = null; view.pullAt = 0; if (tour.on) setTour(false); });
 $('fs').addEventListener('click', toggleFs);
+function setScale(s, remember = true) {
+  ui.scale = Math.min(3, Math.max(0.75, +s || 1));
+  document.documentElement.style.setProperty('--ui', String(ui.scale));
+  const b = $('scale');
+  b.textContent = ui.scale === 1 ? 'Aa' : `Aa ${Math.round(ui.scale * 100)}%`;
+  b.classList.toggle('on', ui.scale !== 1);
+  if (remember) try { localStorage.setItem('dsnsim.scale', String(ui.scale)); } catch (e) { /* storage unavailable */ }
+  resize();
+}
+function stepScale(dir) {   // dir +1 / -1; the button cycles upward and wraps back to 100%
+  const i = UI_STEPS.findIndex((v) => v >= ui.scale - 1e-6);
+  if (dir > 0) setScale(i < 0 || i >= UI_STEPS.length - 1 ? UI_STEPS[0] : UI_STEPS[UI_STEPS[i] > ui.scale + 1e-6 ? i : i + 1]);
+  else setScale(UI_STEPS[Math.max((i < 0 ? UI_STEPS.length : i) - 1, 0)]);
+}
+$('scale').addEventListener('click', () => stepScale(1));
+{
+  let saved = null;
+  try { saved = localStorage.getItem('dsnsim.scale'); } catch (e) { /* storage unavailable */ }
+  if (params.has('scale')) setScale(params.get('scale'), false);
+  else if (saved) setScale(saved, false);
+}
 function toggleFs() { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); }
 
 // Keep the screen awake (Screen Wake Lock API) while in full screen, or always with ?kiosk.
@@ -457,6 +484,8 @@ addEventListener('keydown', (e) => {
   else if (k === 'n') goLive();
   else if (k === 'f') toggleFs();
   else if (k === 'l') $('brand').click();
+  else if (k === '+' || k === '=') stepScale(1);
+  else if (k === '-' || k === '_') stepScale(-1);
   else if (k === 't') setTour(!tour.on);
   else if (k === 'escape') select(null);
   else if (k === '[') jump(-1);
@@ -522,7 +551,8 @@ function updateLink(l, S, phase, state, uplinkOn, dim, frac) {
 
   const big = l.ant.cfg.size_m >= 70;
   l.mat.color.setHex(tracking ? COLORS.track : state === 'setup' ? COLORS.setup : COLORS.teardown);
-  l.mat.linewidth = tracking ? (big ? 4.2 : 2.4) : state === 'setup' ? 1.8 : 2.2;
+  l.mat.linewidth = (tracking ? (big ? 4.2 : 2.4) : state === 'setup' ? 1.8 : 2.2) * ui.scale;
+  l.down.material.size = l.up.material.size = 9 * ui.scale;
   l.mat.opacity = (tracking ? 0.95 : 0.8) * dim;
   l.down.visible = tracking; l.up.visible = tracking && uplinkOn;
   l.down.material.opacity = l.up.material.opacity = dim;
@@ -566,6 +596,7 @@ function occluded(p) {  // is p hidden behind the Earth from the camera?
 }
 const proj = new THREE.Vector3();
 function place(el, p, dx = 0, dy = 0) {
+  dx *= ui.scale; dy *= ui.scale;
   proj.copy(p).project(camera);
   if (proj.z > 1 || proj.z < -1 || occluded(p)) { el.style.display = 'none'; return null; }
   const x = (proj.x * 0.5 + 0.5) * innerWidth, y = (-proj.y * 0.5 + 0.5) * innerHeight;
@@ -589,7 +620,7 @@ function updateCraftLabels() {
   items.sort((a, b) => (b.c.active - a.c.active) || a.c.key.localeCompare(b.c.key));
   const clusters = [];
   for (const it of items) {
-    const cl = clusters.find((k) => Math.abs(k.x - it.x) < 26 && Math.abs(k.y - it.y) < 12);
+    const cl = clusters.find((k) => Math.abs(k.x - it.x) < 26 * ui.scale && Math.abs(k.y - it.y) < 12 * ui.scale);
     if (cl) cl.items.push(it); else clusters.push({ x: it.x, y: it.y, items: [it] });
   }
   clusters.forEach((cl, i) => {
@@ -600,7 +631,7 @@ function updateCraftLabels() {
     if (el.textContent !== text) el.textContent = text;
     el.classList.toggle('active', act.length > 0);
     el.style.display = '';
-    el.style.transform = `translate(${(cl.x + 5).toFixed(1)}px, ${(cl.y - 7).toFixed(1)}px)`;
+    el.style.transform = `translate(${(cl.x + 5 * ui.scale).toFixed(1)}px, ${(cl.y - 7 * ui.scale).toFixed(1)}px)`;
   });
   for (let i = clusters.length; i < scLabels.length; i++) scLabels[i].style.display = 'none';
 }
@@ -641,7 +672,7 @@ function select(obj) {
   sel.pinned = obj; cardAt = 0;
 }
 function pickAt(x, y) {
-  let best = null, bd = 16 * 16;
+  let best = null, bd = (16 * ui.scale) ** 2;
   for (const c of craft.values()) {
     if (!c.onScreen) continue;
     const d = (c.sx - x) ** 2 + (c.sy - y) ** 2;
@@ -924,7 +955,7 @@ function frame(nowMs) {
     if (b.mesh.visible) {
       b.km.divideScalar(b.members.length);
       scaleKm(b.mesh.position.copy(b.km));
-      b.mesh.scale.setScalar(0.003 * Math.max(camera.position.distanceTo(b.mesh.position), 1));
+      b.mesh.scale.setScalar(0.003 * ui.scale * Math.max(camera.position.distanceTo(b.mesh.position), 1));
     }
   }
   // Orbiters and landers sit inside their body's marker at this scale. They are
@@ -971,7 +1002,7 @@ function frame(nowMs) {
   for (const [id, l] of links) if (!wanted.has(id)) { disposeLink(l); links.delete(id); }
   for (const c of craft.values()) {
     // constant apparent size, whatever the zoom
-    c.mesh.scale.setScalar((c.active ? 0.0034 : 0.0022) * Math.max(camera.position.distanceTo(c.pos), 1));
+    c.mesh.scale.setScalar((c.active ? 0.0034 : 0.0022) * ui.scale * Math.max(camera.position.distanceTo(c.pos), 1));
   }
 
   applyShift();
