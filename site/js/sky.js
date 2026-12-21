@@ -140,7 +140,11 @@
     geo.R = Math.max(Math.min(geo.w, geo.h) / 2 - 26 * ui.scale, 20);
     // Corner vignettes fill the space beside the circle; hidden when it is too narrow (e.g. portrait).
     const side = (geo.w - 2 * (geo.R + 26 * ui.scale)) / 2, size = Math.min(side - 4, (geo.h - 8) / 2, 320);
+    const corner = { 'vig-tl': ['left', 'top'], 'vig-tr': ['right', 'top'], 'vig-bl': ['left', 'bottom'], 'vig-br': ['right', 'bottom'] };
     document.querySelectorAll('.vig').forEach((v) => {
+      const [h, vv] = corner[v.id];
+      Object.assign(v.style, { position: 'absolute', left: '', right: '', top: '', bottom: '', opacity: '0.25', pointerEvents: 'none' });
+      v.style[h] = '0'; v.style[vv] = '0';
       v.style.display = size >= 90 ? 'block' : 'none';
       v.style.width = v.style.height = `${Math.round(size)}px`;
     });
