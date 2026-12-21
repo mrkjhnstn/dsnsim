@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>DSN Sky</title>
+<link rel="stylesheet" href="css/sky.css">
+</head>
+<body>
+<header id="topbar">
+  <div class="brand">DSN SKY <span id="sitename" class="sub"></span></div>
+  <div class="clock">
+    <span id="live" class="badge">LIVE</span>
+    <span id="time"></span><span class="utc">UTC</span>
+    <span id="date"></span>
+  </div>
+  <nav id="sites">
+    <button data-site="GDSCC">GOLDSTONE</button>
+    <button data-site="CDSCC">CANBERRA</button>
+    <button data-site="MDSCC">MADRID</button>
+    <button id="custom" aria-expanded="false">CUSTOM</button>
+    <button id="scale" title="Text size: click to cycle 100–250% (keys + and −)">Aa</button>
+    <button id="fs" title="Full screen (F)">⛶</button>
+  </nav>
+  <form id="customform" hidden>
+    <label>Lat <input id="lat" type="number" step="0.0001" min="-90" max="90" required></label>
+    <label>Lon <input id="lon" type="number" step="0.0001" min="-180" max="180" required></label>
+    <button type="submit">SHOW</button>
+    <button type="button" id="locate">MY LOCATION</button>
+    <span id="customerr" aria-live="polite"></span>
+  </form>
+</header>
+
+<main id="main">
+  <div id="chartwrap"><canvas id="chart" role="img" aria-label="Sky chart"></canvas></div>
+  <aside id="panel">
+    <div id="spans" role="group" aria-label="Track length">
+      <span class="lbl">TRACKS</span>
+      <button data-span="0">NOW</button>
+      <button data-span="10800">3H</button>
+      <button data-span="43200">12H</button>
+      <button data-span="86400">1D</button>
+      <button data-span="259200">3D</button>
+      <button data-span="604800">7D</button>
+    </div>
+    <div id="card" hidden></div>
+    <h3>ABOVE THE HORIZON <span id="count"></span></h3>
+    <div id="list"></div>
+    <div id="legend">
+      <div><i class="sw" style="background:#4fd8ff"></i>tracking <i class="sw" style="background:#ffb347"></i>uplink</div>
+      <div><i class="sw" style="background:#7aa2ff"></i>setup <i class="sw" style="background:#9aa4b5"></i>teardown</div>
+      <div><i class="sw" style="background:#5d6a80"></i>above horizon, not scheduled here</div>
+      <div>arcs fade with time ahead · tail shows the last hour</div>
+      <div>dotted rings: 6° elevation limit, 10° around the Sun</div>
+    </div>
+  </aside>
+</main>
+
+<footer id="controls">
+  <div class="buttons">
+    <button id="rev" title="Reverse">◀◀</button>
+    <button id="play" title="Play / pause (space)">❚❚</button>
+    <button class="rate on" data-rate="1">1×</button>
+    <button class="rate" data-rate="60">1 min/s</button>
+    <button class="rate" data-rate="600">10 min/s</button>
+    <button class="rate" data-rate="3600">1 h/s</button>
+    <button id="now" title="Snap to current time (N)">NOW</button>
+  </div>
+  <div class="timeline">
+    <span id="tmin"></span>
+    <div class="track"><div id="nowtick"></div><input id="slider" type="range" min="0" max="1000" step="1" value="0" aria-label="Time"></div>
+    <span id="tmax"></span>
+  </div>
+  <div id="status"></div>
+</footer>
+
+<div id="error" hidden></div>
+<script src="js/sky.js"></script>
+</body>
+</html>

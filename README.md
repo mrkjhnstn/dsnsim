@@ -71,6 +71,19 @@ Display conventions: directions from Earth's centre are true; distance is logari
 - If the schedule can't be fetched the run fails and the last published version stays up.
 - GitHub treats schedules as best-effort: in practice runs start every few hours, not hourly, and schedules pause after 60 days without repository activity. The viewer shows the data's age and warns once it is over 12 hours old.
 
+## Sky view
+
+`site/sky.html` is a separate page that uses the same data files: an azimuth/elevation sky chart for a DSN complex, or any site in the world (CUSTOM: latitude/longitude, or the browser's location).
+
+- North up, east on the left (as seen looking up), zenith at the centre, horizon at the edge; dotted rings at the 6° elevation limit and 10° around the Sun.
+- **TRACKS** sets how far ahead each spacecraft's path is drawn: NOW (dots only), 3H, 12H, 1D, 3D, 7D. Paths fade with time ahead; each dot has a one-hour tail behind it.
+- At a complex, path segments and dots inside a scheduled pass use the main viewer's colours (setup, tracking, uplink, teardown), and labels name the antenna.
+- The side list shows everything above the horizon with azimuth, elevation and antenna; click a row or a dot for details (range, light time, next rise or set, next pass).
+- Same time controls, text size (Aa, `?scale=`), full screen and `?kiosk` keep-awake as the main viewer.
+- **URL options:** `?site=GDSCC|CDSCC|MDSCC` or `?lat=..&lon=..`; `&span=now|3h|12h|1d|3d|7d`; `&t=...` and `&rate=...` as in the main viewer. The address updates as you change site and span, so it can be bookmarked.
+
+Positions are computed in the browser from the site, using the same trajectories; precession and refraction are ignored (under a degree).
+
 ## Tests
 
 ```bash
