@@ -148,10 +148,44 @@
       v.style.display = size >= 90 ? 'block' : 'none';
       v.style.width = v.style.height = `${Math.round(size)}px`;
     });
+    drawStars(size >= 90 ? size : 0);
     const btns = document.querySelector('#controls .buttons');
     document.body.classList.toggle('stack-controls', !!btns && btns.scrollWidth > innerWidth * 0.5);
     dirty = true;
   }
+  // Background starfield in the vignettes' engraved style and density, so the corners and the
+  // space around the chart read as one picture. Fixed seed: the stars stay put between redraws.
+  const INK = '#e3d3ab';
+  function drawStars(vigSize) {
+    const sc = $('stars'), dpr = Math.min(devicePixelRatio || 1, 2);
+    sc.width = Math.round(geo.w * dpr); sc.height = Math.round(geo.h * dpr);
+    const c = sc.getContext('2d');
+    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    c.clearRect(0, 0, geo.w, geo.h);
+    const k = (vigSize || 240) / 200;                  // vignette units -> pixels
+    let seed = 20261220;
+    const rnd = () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+    const cell = 200 * k, nStars = Math.round(geo.w * geo.h / (cell * cell) * 4.5), nDots = Math.round(geo.w * geo.h / (cell * cell) * 7);
+    const free = (x, y, pad) => {
+      if (Math.hypot(x - geo.cx, y - geo.cy) < geo.R + pad) return false;
+      if (vigSize && (x < vigSize + pad || x > geo.w - vigSize - pad) && (y < vigSize + pad || y > geo.h - vigSize - pad)) return false;
+      return true;
+    };
+    c.strokeStyle = INK; c.fillStyle = INK; c.globalAlpha = 0.25; c.lineCap = 'round';
+    for (let i = 0; i < nStars; i++) {
+      const x = rnd() * geo.w, y = rnd() * geo.h, s = (2.2 + rnd() * 1.4) * k;
+      if (!free(x, y, s + 4)) continue;
+      c.lineWidth = 0.6 * k; c.beginPath(); c.moveTo(x - s, y); c.lineTo(x + s, y); c.moveTo(x, y - s); c.lineTo(x, y + s); c.stroke();
+      const q = s * 0.45;
+      c.lineWidth = 0.35 * k; c.beginPath(); c.moveTo(x - q, y - q); c.lineTo(x + q, y + q); c.moveTo(x - q, y + q); c.lineTo(x + q, y - q); c.stroke();
+    }
+    for (let i = 0; i < nDots; i++) {
+      const x = rnd() * geo.w, y = rnd() * geo.h;
+      if (!free(x, y, 3)) continue;
+      c.beginPath(); c.arc(x, y, 0.55 * k, 0, Math.PI * 2); c.fill();
+    }
+  }
+
   // Looking up at the sky: north at the top, east on the left.
   function proj(az, el) {
     const r = geo.R * (90 - el) / 90;

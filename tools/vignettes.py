@@ -203,80 +203,157 @@ def juno() -> str:
     return d.svg()
 
 
-# ---------------------------------------------------------------- Mars rover
+# ---------------------------------------------------------------- Mars rover (Perseverance, 3/4 front view)
+BG = "#05080f"   # background fill, so nearer parts hide what is behind them
+
+
 def rover() -> str:
     d = Drawing()
-    gy = 162
-    # distant hills, hatched on their shaded slopes
-    hills_l = "M 0 126 Q 16 112 30 118 Q 40 122 46 116"
-    hills_r = "M 150 116 Q 166 100 182 110 Q 192 116 200 112"
-    d.hatch(f'<path d="{hills_l} L 46 134 L 0 134 Z"/>', angle=-20, spacing=2.8, w=0.4)
-    d.hatch(f'<path d="{hills_r} L 200 128 L 150 128 Z"/>', angle=-20, spacing=2.8, w=0.4)
-    d.path(hills_l, 0.8)
-    d.path(hills_r, 0.8)
-    d.path("M 0 140 L 34 138 M 160 136 L 200 135", 0.5)
-    # ground and foreground texture
-    d.path(f"M 0 {gy} L 200 {gy}", 1.0)
-    d.hatch(f'<rect x="0" y="{gy}" width="200" height="40"/>', angle=-12, spacing=3.2, w=0.4)
-    for rx_, ry_, s in [(16, gy + 12, 7), (172, gy + 18, 9), (120, gy + 26, 6), (60, gy + 24, 5)]:
-        rock = [(rx_ - s, ry_ + 2), (rx_ - s * .6, ry_ - s * .7), (rx_ + s * .3, ry_ - s * .9), (rx_ + s, ry_ - s * .2), (rx_ + s * .8, ry_ + 3)]
-        d.add(f'<path d="{pts_d(rock)}" fill="#05080f" stroke-width="0.9"/>')
-        d.hatch(pts_d(rock), angle=50, spacing=1.6, w=0.35)
-    # wheels with treads and hubs
-    wheels = [(54, 150), (95, 150), (138, 150)]
-    for wx, wy in wheels:
-        d.circle(wx, wy, 11.5, 1.2)
-        d.circle(wx, wy, 8.5, 0.5)
-        d.circle(wx, wy, 2.8, 0.8)
-        for k in range(16):
-            a = math.radians(k * 22.5)
-            d.path(f"M {wx + 8.5 * math.cos(a):.1f} {wy + 8.5 * math.sin(a):.1f} L {wx + 11.5 * math.cos(a):.1f} {wy + 11.5 * math.sin(a):.1f}", 0.5)
-        for k in range(6):
-            a = math.radians(k * 60 + 15)
-            d.path(f"M {wx + 2.8 * math.cos(a):.1f} {wy + 2.8 * math.sin(a):.1f} L {wx + 8.5 * math.cos(a):.1f} {wy + 8.5 * math.sin(a):.1f}", 0.45)
-    # rocker-bogie suspension
-    d.path("M 54 150 L 74 131 L 95 150 M 74 131 L 102 124 L 118 127 L 138 150", 1.1)
-    d.circle(74, 131, 2.2, 0.8)
-    d.circle(110, 125, 2.2, 0.8)
-    # body (warm electronics box) with deck
-    body = [(46, 102), (150, 102), (154, 123), (44, 123)]
-    d.hatch(pts_d(body), angle=0, spacing=2.4, w=0.45)
-    d.poly(body, 1.2)
-    d.poly([(40, 97), (158, 97), (158, 102), (40, 102)], 0.9)
-    # MMRTG at the rear, with fins
-    rt = rot([(20, 84), (46, 84), (46, 98), (20, 98)], -28, 34, 91)
-    d.hatch(pts_d(rt), angle=62, spacing=1.8, w=0.4)
-    d.poly(rt, 1.0)
-    for t in range(5):
-        x, y = rot([(23 + t * 5.5, 84)], -28, 34, 91)[0]
-        x2, y2 = rot([(23 + t * 5.5, 79)], -28, 34, 91)[0]
-        d.path(f"M {x:.1f} {y:.1f} L {x2:.1f} {y2:.1f}", 0.6)
-    # high-gain antenna disc and UHF mast on the deck
-    d.ellipse(84, 88, 12, 4.2, 1.0)
-    d.path("M 84 92 L 84 97", 0.8)
-    d.path("M 62 97 L 62 82 M 59 82 L 65 82", 0.8)
-    # remote-sensing mast and head
-    d.path("M 138 97 L 138 52 M 141 97 L 141 52", 1.0)
-    d.path("M 136 74 L 143 74", 0.6)
-    head = [(126, 38), (156, 38), (156, 52), (126, 52)]
-    d.hatch(pts_d(head), angle=0, spacing=2.0, w=0.4)
-    d.poly(head, 1.1)
-    for x in (147, 153):
-        d.circle(x, 45, 2.6, 0.8)
-    d.poly([(130, 31), (146, 31), (146, 38), (130, 38)], 0.9)
-    # robotic arm, stowed at the front, with turret
-    d.path("M 152 114 L 170 124 L 176 140", 1.2)
-    d.circle(170, 124, 2.2, 0.8)
-    tur = [(170, 140), (184, 140), (184, 152), (170, 152)]
-    d.hatch(pts_d(tur), angle=45, spacing=1.8, w=0.4)
-    d.poly(tur, 1.0)
-    d.path("M 177 152 L 177 158", 0.8)
-    # Phobos and a few stars in the dusk sky
-    d.ellipse(30, 30, 6.5, 4.5, 0.9, rot=-20)
-    d.hatch('<ellipse cx="32" cy="31" rx="5" ry="3.6" transform="rotate(-20 32 31)"/>', angle=30, spacing=1.5, w=0.35)
-    for x, y, s in [(92, 18, 2.8), (178, 26, 3.2), (60, 56, 2.2)]:
-        d.star(x, y, s)
-    d.dots([(14, 70), (118, 12), (190, 60), (76, 34)])
+    # Oblique view: x to the right, y up, z (depth, toward the back) goes up-left on screen.
+    OX, OY, DX, DY = 104, 168, -0.55, -0.28
+
+    def P(x, y, z):
+        return (OX + x + z * DX, OY - y + z * DY)
+
+    def face(pts3, hatch=None, w=1.1):
+        pts = [P(*q) for q in pts3]
+        d.add(f'<path d="{pts_d(pts)}" fill="{BG}" stroke-width="{w}"/>')
+        if hatch:
+            d.hatch(pts_d(pts), **hatch)
+            d.add(f'<path d="{pts_d(pts)}" fill="none" stroke-width="{w}"/>')
+
+    def box(x0, x1, y0, y1, z0, z1, front=None, top=None, left=None, w=1.0):
+        """Visible faces from this viewpoint: left (x0), top (y1), front (z0)."""
+        face([(x0, y0, z0), (x0, y0, z1), (x0, y1, z1), (x0, y1, z0)], left, w)
+        face([(x0, y1, z0), (x0, y1, z1), (x1, y1, z1), (x1, y1, z0)], top, w)
+        face([(x0, y0, z0), (x1, y0, z0), (x1, y1, z0), (x0, y1, z0)], front, w)
+
+    def disc(x, yc, zc, r, n=40):
+        return [P(x, yc + r * math.sin(2 * math.pi * k / n), zc + r * math.cos(2 * math.pi * k / n)) for k in range(n)]
+
+    def wheel(xo, xi, zc, r=14.0):
+        """Cylinder wheel: tread between two discs, outer face with hub and curved spokes."""
+        outer, inner = disc(xo, r, zc, r), disc(xi, r, zc, r)
+        n = len(outer)
+        # silhouette: the two discs joined by their outermost tangents
+        d.add(f'<path d="{pts_d(inner)}" fill="{BG}" stroke-width="0.9"/>')
+        hull = outer[n // 4: 3 * n // 4 + 1] + inner[3 * n // 4:] + inner[: n // 4 + 1]
+        d.add(f'<path d="{pts_d(hull)}" fill="{BG}" stroke-width="0"/>')
+        for k in range(0, n, 2):   # cleats across the tread
+            (a, b), (c, e) = outer[k], inner[k]
+            d.path(f"M {a:.1f} {b:.1f} L {c:.1f} {e:.1f}", 0.45)
+        d.path(f"M {outer[n // 4][0]:.1f} {outer[n // 4][1]:.1f} L {inner[n // 4][0]:.1f} {inner[n // 4][1]:.1f} M {outer[3 * n // 4][0]:.1f} {outer[3 * n // 4][1]:.1f} L {inner[3 * n // 4][0]:.1f} {inner[3 * n // 4][1]:.1f}", 0.9)
+        d.add(f'<path d="{pts_d(outer)}" fill="{BG}" stroke-width="1.2"/>')
+        d.hatch(pts_d(disc(xo, r, zc, r * 0.98)), angle=72, spacing=2.6, w=0.35)
+        d.add(f'<path d="{pts_d(disc(xo, r, zc, r * 0.82))}" fill="none" stroke-width="0.5"/>')
+        hub = disc(xo, r, zc, 2.6, 16)
+        d.add(f'<path d="{pts_d(hub)}" fill="{BG}" stroke-width="0.8"/>')
+        for k in range(6):   # curved spokes
+            a0 = 2 * math.pi * k / 6
+            pts = [P(xo, r + rr * math.sin(a0 + rr / r * 0.9), zc + rr * math.cos(a0 + rr / r * 0.9)) for rr in (2.6, 5.5, 8.5, 9.8)]
+            d.path("M " + " L ".join(f"{x:.1f} {y:.1f}" for x, y in pts), 0.6)
+
+    def bar(a3, b3, wpx=5.0, hatch_ang=30):
+        """Arm or leg link drawn as a flat bar between two 3-D points."""
+        (x1, y1), (x2, y2) = P(*a3), P(*b3)
+        L = math.hypot(x2 - x1, y2 - y1) or 1
+        nx, ny = -(y2 - y1) / L * wpx / 2, (x2 - x1) / L * wpx / 2
+        pts = [(x1 + nx, y1 + ny), (x2 + nx, y2 + ny), (x2 - nx, y2 - ny), (x1 - nx, y1 - ny)]
+        d.add(f'<path d="{pts_d(pts)}" fill="{BG}" stroke-width="1.0"/>')
+        d.hatch(pts_d(pts), angle=hatch_ang, spacing=1.8, w=0.35)
+
+    def joint(p3, r=3.2):
+        x, y = P(*p3)
+        d.add(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="{r}" fill="{BG}" stroke-width="0.9"/>')
+        d.circle(x, y, r * 0.45, 0.5)
+
+    # --- landscape: hills on the horizon, ground hatching that widens toward the viewer
+    hz = 96
+    hills = f"M 0 {hz + 2} Q 22 {hz - 10} 44 {hz - 4} Q 60 {hz} 74 {hz - 6} Q 104 {hz - 18} 132 {hz - 6} Q 160 {hz + 4} 200 {hz - 8}"
+    d.hatch(f'<path d="{hills} L 200 {hz + 6} L 0 {hz + 6} Z"/>', angle=-18, spacing=2.6, w=0.4)
+    d.path(hills, 0.8)
+    y, k = hz + 6, 0
+    while y < 200:
+        d.path(f"M 0 {y:.1f} L 200 {y - 3:.1f}", 0.3)
+        k += 1
+        y += 1.2 + k * 0.42
+    # shadow under and behind the rover (cross-hatched)
+    sh = [P(-34, 0, 64), P(46, 0, 64), P(62, 0, -4), P(-20, 0, -4)]
+    d.add(f'<path d="{pts_d(sh)}" fill="{BG}" stroke-width="0"/>')
+    d.hatch(pts_d(sh), angle=8, spacing=1.6, w=0.4, cross=-60)
+
+    # --- rear and right-hand wheels (farthest first)
+    wheel(31, 40, 54)
+    wheel(-31, -40, 54)
+    wheel(31, 40, 30)
+    wheel(-31, -40, 30)
+    # rocker-bogie on the left side
+    bar((-37, 14, 54), (-37, 28, 42))
+    bar((-37, 14, 30), (-37, 28, 42))
+    bar((-37, 28, 42), (-35, 36, 20), 5.5)
+    joint((-37, 28, 42))
+
+    # --- body (warm electronics box) and deck equipment
+    box(-28, 28, 28, 50, 0, 60,
+        front=dict(angle=0, spacing=2.8, w=0.35),
+        left=dict(angle=-26, spacing=1.7, w=0.45),
+        top=None)
+    for xx in (-8, 8):   # front-face details: panels and rivet rows
+        a, b = P(xx, 30, 0), P(xx, 48, 0)
+        d.path(f"M {a[0]:.1f} {a[1]:.1f} L {b[0]:.1f} {b[1]:.1f}", 0.5)
+    box(-18, 6, 50, 56, 8, 30, front=dict(angle=90, spacing=2.0, w=0.35), left=dict(angle=-30, spacing=1.6, w=0.35))
+    box(8, 24, 50, 58, 14, 40, front=dict(angle=0, spacing=2.0, w=0.35), left=dict(angle=-30, spacing=1.6, w=0.35))
+    hga = [P(0 + 7 * math.cos(t / 20 * 2 * math.pi), 60, 44 + 7 * math.sin(t / 20 * 2 * math.pi)) for t in range(20)]   # high-gain antenna disc
+    d.add(f'<path d="{pts_d(hga)}" fill="{BG}" stroke-width="0.9"/>')
+    a, b = P(0, 56, 44), P(0, 60, 44)
+    d.path(f"M {a[0]:.1f} {a[1]:.1f} L {b[0]:.1f} {b[1]:.1f}", 0.8)
+    # MMRTG at the back, angled up
+    box(-10, 10, 42, 58, 60, 72, front=dict(angle=80, spacing=1.6, w=0.35), left=dict(angle=-60, spacing=1.6, w=0.35), top=dict(angle=10, spacing=2.2, w=0.3))
+
+    # --- remote-sensing mast and head (SuperCam with its big lens, Mastcam-Z below)
+    bar((-20, 50, 6), (-20, 100, 6), 5.0, hatch_ang=90)
+    joint((-20, 78, 6), 2.6)
+    box(-26, -14, 88, 94, 2, 8, front=dict(angle=0, spacing=1.5, w=0.35), left=dict(angle=-30, spacing=1.5, w=0.35))
+    box(-32, -4, 100, 118, -2, 12, front=dict(angle=0, spacing=2.6, w=0.3), left=dict(angle=-28, spacing=1.6, w=0.45))
+    lx, ly = P(-12, 109, -2)
+    d.add(f'<ellipse cx="{lx:.1f}" cy="{ly:.1f}" rx="5.6" ry="5.8" fill="{BG}" stroke-width="1.1"/>')
+    d.ellipse(lx, ly, 3.6, 3.8, 0.7)
+    d.hatch(f'<ellipse cx="{lx:.1f}" cy="{ly:.1f}" rx="3.4" ry="3.6"/>', angle=45, spacing=1.2, w=0.3, cross=-45)
+    box(-34, -6, 94, 100, -1, 7, front=dict(angle=0, spacing=1.5, w=0.3))
+    for xx in (-29, -11):
+        cx_, cy_ = P(xx, 97, -1)
+        d.circle(cx_, cy_, 1.8, 0.7)
+
+    # --- front wheels and the near rocker leg
+    wheel(31, 40, 6)
+    bar((-35, 36, 20), (-37, 32, 6), 5.5)
+    box(-41, -33, 28, 36, 2, 10, front=dict(angle=90, spacing=1.4, w=0.35), left=dict(angle=-30, spacing=1.4, w=0.35))   # steering actuator
+    wheel(-31, -40, 6)
+
+    # --- robotic arm, raised, with the turret (drill, instruments)
+    sh3, el3, wr3 = (22, 36, 0), (44, 10, -18), (48, 70, -18)
+    bar(sh3, el3, 6.0, hatch_ang=-40)
+    joint(sh3, 3.6)
+    bar(el3, wr3, 6.5, hatch_ang=80)
+    joint(el3, 4.2)
+    joint(wr3, 4.0)
+    box(36, 62, 70, 92, -30, -12, front=dict(angle=0, spacing=1.8, w=0.35), left=dict(angle=-30, spacing=1.5, w=0.45), top=dict(angle=60, spacing=2.4, w=0.3))
+    dx_, dy_ = P(52, 81, -30)   # drill bit housing, pointing at the viewer
+    d.add(f'<circle cx="{dx_:.1f}" cy="{dy_:.1f}" r="5" fill="{BG}" stroke-width="1.0"/>')
+    d.circle(dx_, dy_, 2.2, 0.7)
+    ix, iy = P(36, 82, -22)    # round instrument face on the turret's side
+    d.add(f'<ellipse cx="{ix:.1f}" cy="{iy:.1f}" rx="3.2" ry="5" fill="{BG}" stroke-width="0.9"/>')
+    box(62, 70, 76, 86, -26, -18, front=dict(angle=90, spacing=1.4, w=0.3))   # drill motor
+
+    # --- foreground rocks
+    for rx_, ry_, s_ in [(22, 178, 8), (178, 186, 10), (150, 172, 5), (60, 192, 6)]:
+        rock = [(rx_ - s_, ry_ + 2), (rx_ - s_ * .6, ry_ - s_ * .6), (rx_ + s_ * .4, ry_ - s_ * .8), (rx_ + s_, ry_ - s_ * .1), (rx_ + s_ * .7, ry_ + 3)]
+        d.add(f'<path d="{pts_d(rock)}" fill="{BG}" stroke-width="0.9"/>')
+        d.hatch(pts_d(rock), angle=50, spacing=1.5, w=0.35)
+    # a few stars in the evening sky
+    for x, y_, s_ in [(14, 20, 3.2), (176, 18, 2.8), (130, 40, 2.2)]:
+        d.star(x, y_, s_)
+    d.dots([(40, 12), (96, 22), (188, 56), (8, 66), (150, 8)])
     return d.svg()
 
 
