@@ -138,15 +138,19 @@
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     geo.cx = geo.w / 2; geo.cy = geo.h / 2;
     geo.R = Math.max(Math.min(geo.w, geo.h) / 2 - 26 * ui.scale, 20);
-    // Illustrated frame: on wide screens, fit it in the chart area and put the sky circle inside its ring.
-    const fr = $('frame'), useFrame = !SMALL.matches && geo.w >= 700 && geo.w / geo.h >= 1.15;
+    // Illustrated frame: scaled to the chart height, with the sky circle inside its ring. When the
+    // area is too narrow for the whole frame, the side panels are trimmed; the ring always fits.
+    const fr = $('frame'), useFrame = Math.min(geo.w, geo.h) >= 240;
     geo.labelR = geo.R + 9 * ui.scale;
     if (useFrame) {
-      const k = Math.min(geo.w / FRAME.w, geo.h / FRAME.h), fw = FRAME.w * k, fh = FRAME.h * k;
+      const k = Math.min(geo.h / FRAME.h, geo.w / (2 * FRAME.rRing)), fw = FRAME.w * k, fh = FRAME.h * k;
       const left = (geo.w - fw) / 2, top = (geo.h - fh) / 2;
       Object.assign(fr.style, { display: 'block', position: 'absolute', left: `${left}px`, top: `${top}px`, width: `${fw}px`, height: `${fh}px` });
       geo.cx = left + FRAME.cx * k; geo.cy = top + FRAME.cy * k;
-      geo.R = FRAME.rSky * k; geo.labelR = FRAME.rLabel * k;
+      // Compass letters go in the dark band inside the ring; at small scales, shrink the sky to make room.
+      const band = (FRAME.rBand - FRAME.rSky) * k, need = 16 * ui.scale;
+      geo.R = FRAME.rSky * k - Math.max(0, need - band);
+      geo.labelR = (geo.R + FRAME.rBand * k) / 2;
     } else fr.style.display = 'none';
     geo.framed = useFrame;
     drawStars(0);
@@ -155,9 +159,9 @@
     dirty = true;
   }
   // Frame artwork geometry, in its own pixels: size, ring centre, sky radius inside the
-  // degree band, and the radius for the compass letters (in the dark band).
-  const FRAME = { w: 2004, h: 1331, cx: 1002, cy: 665, rSky: 622, rLabel: 638 };
-  const SMALL = matchMedia('(max-width: 820px), (max-height: 500px)');
+  // degree band.
+  // rBand: inner edge of the degree band; rRing: outside of the gold ring.
+  const FRAME = { w: 2004, h: 1331, cx: 1002, cy: 665, rSky: 622, rBand: 654, rRing: 684 };
   // Background starfield in an engraved style (narrow screens, and the margins around the frame).
   // Fixed seed: the stars stay put between redraws.
   const INK = '#e3d3ab';
