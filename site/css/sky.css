@@ -38,6 +38,9 @@ button.on { background: rgba(79, 216, 255, 0.18); border-color: var(--track); co
 #main { flex: 1; min-height: 0; display: flex; gap: calc(12 * var(--u)); padding: 0 max(calc(18 * var(--u)), env(safe-area-inset-right)) 0 max(calc(18 * var(--u)), env(safe-area-inset-left)); }
 #chartwrap { flex: 1; min-width: 0; position: relative; }
 #chart { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+/* Engraved corner vignettes (ghosted), shown only when there is room beside the sky circle. */
+.vig { position: absolute; opacity: 0.25; pointer-events: none; user-select: none; display: none; }
+#vig-tl { left: 0; top: 0; } #vig-tr { right: 0; top: 0; } #vig-bl { left: 0; bottom: 0; } #vig-br { right: 0; bottom: 0; }
 #panel { width: calc(270 * var(--u)); flex: none; display: flex; flex-direction: column; gap: calc(8 * var(--u)); min-height: 0; font: calc(11 * var(--u)) var(--mono); }
 #spans { display: flex; flex-wrap: wrap; gap: calc(4 * var(--u)); align-items: center; }
 #spans .lbl { font: 600 calc(10 * var(--u)) var(--sans); letter-spacing: 0.16em; color: var(--dim); margin-right: calc(4 * var(--u)); }
