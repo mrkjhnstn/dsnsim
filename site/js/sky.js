@@ -243,6 +243,25 @@
     return moon && moon[1] >= 0 ? moon : null;
   }
 
+  // Celestial equator and ecliptic (J2000), drawn where they are above the horizon.
+  const OBLIQUITY = 23.4393 * DEG;
+  function drawGreatCircle(t, tilt, color, name, labelAt) {
+    const pts = [], far = 1e12, q = [0, 0, 0];
+    for (let k = 0; k <= 240; k++) {
+      const lon = k / 240 * Math.PI * 2;
+      const v = [Math.cos(lon) * far, Math.sin(lon) * Math.cos(tilt) * far, Math.sin(lon) * Math.sin(tilt) * far];
+      azel(v, t, site, q);
+      pts.push(q[1] >= 0 ? proj(q[0], q[1]) : null);
+    }
+    ctx.setLineDash([6 * ui.scale, 5 * ui.scale]); ctx.strokeStyle = color; ctx.lineWidth = 1.1 * ui.scale; ctx.globalAlpha = 0.75;
+    ctx.beginPath(); let pen = false;
+    for (const p of pts) { if (!p) { pen = false; continue; } if (pen) ctx.lineTo(p[0], p[1]); else { ctx.moveTo(p[0], p[1]); pen = true; } }
+    ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1;
+    // label near the visible point closest to the chosen position along the arc (keeps it off the centre)
+    const vis = pts.map((p, i) => (p ? [p, i] : null)).filter(Boolean);
+    if (vis.length > 8) { const [p] = vis[Math.floor(vis.length * labelAt)]; label(p[0] + 4 * ui.scale, p[1] - 8 * ui.scale, name, color, 10, 400); }
+  }
+
   function label(x, y, text, color, size = 11, weight = 400, align = 'left') {
     ctx.font = font(size, weight); ctx.textAlign = align; ctx.textBaseline = 'middle';
     ctx.lineWidth = 3 * ui.scale; ctx.strokeStyle = 'rgba(2,4,10,0.9)'; ctx.lineJoin = 'round';
@@ -258,6 +277,8 @@
     const t = clock.t;
     ctx.clearRect(0, 0, geo.w, geo.h);
     drawGrid();
+    drawGreatCircle(t, 0, '#6fa8c8', 'equator', 0.18);
+    drawGreatCircle(t, OBLIQUITY, '#c8b46f', 'ecliptic', 0.82);
     const moon = drawSunMoon(t);
     // current position and state for every object
     const now = grid.objs.map((o) => {
@@ -281,6 +302,13 @@
       ctx.globalAlpha = 1;
       dots.push(x);
     }
+    for (const x of vis) {
+      if (!x.s.code) continue;
+      ctx.globalAlpha = sel && x !== selN ? 0.45 : 1;
+      ctx.strokeStyle = ST_COLOR[x.s.code]; ctx.lineWidth = 1.6 * ui.scale;
+      ctx.beginPath(); ctx.arc(x.px, x.py, 9 * ui.scale, 0, Math.PI * 2); ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
     if (selN && selN.cur && selN.cur[1] >= 0) {
       ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5 * ui.scale;
       ctx.beginPath(); ctx.arc(selN.px, selN.py, 11 * ui.scale, 0, Math.PI * 2); ctx.stroke();
@@ -294,7 +322,7 @@
     }
     const placed = [];   // label boxes already drawn; a label that would overlap one moves down a line
     ctx.font = font(11, 600);
-    const lh = 14 * ui.scale;
+    const lh = 16 * ui.scale;
     for (const cl of clusters) {
       const act = cl.items.filter((x) => x.s.code), rest = cl.items.filter((x) => !x.s.code);
       const lead = act.length ? act : rest.slice(0, 1);
@@ -305,8 +333,17 @@
       const col = act.length ? '#ffffff' : isSel ? '#ffffff' : '#aab6cc';
       const lx = cl.x + 9 * ui.scale, w = ctx.measureText(text).width;
       let ly = cl.y - 8 * ui.scale;
-      for (let k = 0; k < 4 && placed.some((b) => lx < b[0] + b[2] && b[0] < lx + w && Math.abs(ly - b[1]) < lh); k++) ly += lh;
+      for (let k = 0; k < 4 && placed.some((b) => lx - 6 * ui.scale < b[0] + b[2] + 6 * ui.scale && b[0] - 6 * ui.scale < lx + w + 6 * ui.scale && Math.abs(ly - b[1]) < lh + 2 * ui.scale); k++) ly += lh + 2 * ui.scale;
       placed.push([lx, ly, w]);
+      if (act.length) {   // boxed label for spacecraft in a pass here, outlined in the pass colour
+        const code = act.reduce((m, x) => (RANK[x.s.code] > RANK[m] ? x.s.code : m), 0);
+        const px = 5 * ui.scale, h = lh + 2 * ui.scale;
+        ctx.globalAlpha = sel && !isSel ? 0.45 : 1;
+        ctx.fillStyle = 'rgba(6,12,24,0.88)'; ctx.strokeStyle = ST_COLOR[code]; ctx.lineWidth = 1.5 * ui.scale;
+        ctx.beginPath();
+        if (ctx.roundRect) ctx.roundRect(lx - px, ly - h / 2, w + 2 * px, h, 3 * ui.scale); else ctx.rect(lx - px, ly - h / 2, w + 2 * px, h);
+        ctx.fill(); ctx.stroke(); ctx.globalAlpha = 1;
+      }
       label(lx, ly, text, sel && !isSel ? 'rgba(170,182,204,0.55)' : col, 11, act.length ? 600 : 400);
       ctx.font = font(11, 600);
     }
