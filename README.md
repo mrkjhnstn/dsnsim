@@ -75,7 +75,7 @@ Display conventions: directions from Earth's centre are true; distance is logari
 
 `site/sky.html` is a separate page that uses the same data files: an azimuth/elevation sky chart for a DSN complex, or any site in the world (CUSTOM: latitude/longitude, or the browser's location).
 
-- North up, east on the left (as seen looking up), zenith at the centre, horizon at the edge; dotted rings at the 6° elevation limit and 10° around the Sun.
+- North up, east on the left (as seen looking up), zenith at the centre, horizon at the edge; a dotted ring at the 6° elevation limit.
 - **TRACKS** sets how far ahead each spacecraft's path is drawn: NOW (dots only), 3H, 12H, 1D, 3D, 7D. Paths fade with time ahead; each dot has a one-hour tail behind it.
 - At a complex, path segments and dots inside a scheduled pass use the main viewer's colours (setup, tracking, uplink, teardown), and labels name the antenna.
 - The side list shows everything above the horizon with azimuth, elevation and antenna; click a row or a dot for details (range, light time, next rise or set, next pass).

@@ -16,7 +16,7 @@
   const STEP = 600;               // seconds between precomputed track samples
   const TAIL = 3600;              // tail length behind each dot
   const BACK_S = 86400, FWD_S = 7 * 86400;
-  const SUN_RING = 10, EL_LIMIT = 6;   // degrees
+  const EL_LIMIT = 6;   // degrees
   const C_KM_S = 299792.458;
   const SPANS = { now: 0, '0': 0, '3h': 10800, '12h': 43200, '1d': 86400, '24h': 86400, '3d': 259200, '7d': 604800 };
   const COMPLEX_TZ = { GDSCC: ['America/Los_Angeles', 'en-US'], CDSCC: ['Australia/Sydney', 'en-AU'], MDSCC: ['Europe/Madrid', 'en-GB'] };
@@ -73,7 +73,7 @@
   function azelAt(key, t) {
     const tr = trackFor(key);
     const p = tr && interp(tr, t);
-    return p ? azel(p, t, site, AE) : null;
+    return p ? azel(p, t, site, [0, 0, 0]) : null;   // a new array: callers may keep it
   }
 
   // ------------------------------------------------------------ schedule at the site
@@ -228,24 +228,7 @@
 
   function drawSunMoon(t) {
     const sun = azelAt('sun', t);
-    if (sun && sun[1] > -SUN_RING) {
-      // ring of points 10° from the Sun, in the site's local frame
-      const ring = [];
-      const u = [Math.cos(sun[1] * DEG) * Math.sin(sun[0] * DEG), Math.cos(sun[1] * DEG) * Math.cos(sun[0] * DEG), Math.sin(sun[1] * DEG)]; // E,N,U
-      const a = Math.abs(u[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0];
-      const v1 = [u[1] * a[2] - u[2] * a[1], u[2] * a[0] - u[0] * a[2], u[0] * a[1] - u[1] * a[0]], l1 = Math.hypot(...v1);
-      for (let k = 0; k < 3; k++) v1[k] /= l1;
-      const v2 = [u[1] * v1[2] - u[2] * v1[1], u[2] * v1[0] - u[0] * v1[2], u[0] * v1[1] - u[1] * v1[0]];
-      const cr = Math.cos(SUN_RING * DEG), sr = Math.sin(SUN_RING * DEG);
-      for (let k = 0; k <= 48; k++) {
-        const q = k / 48 * Math.PI * 2, d = [0, 1, 2].map((j) => cr * u[j] + sr * (Math.cos(q) * v1[j] + Math.sin(q) * v2[j]));
-        const el = Math.asin(d[2]) / DEG, az = (Math.atan2(d[0], d[1]) / DEG + 360) % 360;
-        ring.push(el >= 0 ? proj(az, el) : null);
-      }
-      ctx.setLineDash([2, 4]); ctx.strokeStyle = 'rgba(255,214,120,0.7)'; ctx.lineWidth = 1.2 * ui.scale;
-      ctx.beginPath(); let pen = false;
-      for (const q of ring) { if (!q) { pen = false; continue; } if (pen) ctx.lineTo(q[0], q[1]); else { ctx.moveTo(q[0], q[1]); pen = true; } }
-      ctx.stroke(); ctx.setLineDash([]);
+    if (sun) {
       if (sun[1] >= 0) {
         const [x, y] = proj(sun[0], sun[1]);
         ctx.fillStyle = '#ffe9a8'; ctx.beginPath(); ctx.arc(x, y, 7 * ui.scale, 0, Math.PI * 2); ctx.fill();
