@@ -12,7 +12,7 @@
   const ST = { none: 0, setup: 1, track: 2, up: 3, teardown: 4 };
   const ST_NAME = ['', 'setup', 'down', 'up + down', 'teardown'];
   const ST_CLASS = ['', 'setup', 'track', 'up', 'teardown'];
-  const ST_COLOR = [C.idle, C.setup, C.track, C.uplink, C.teardown];
+  const ST_COLOR = [C.idle, C.setup, C.track, C.uplink, C.teardown];   // [0] is lightened in daylight
   const STEP = 600;               // seconds between precomputed track samples
   const TAIL = 3600;              // tail length behind each dot
   const BACK_S = 86400, FWD_S = 7 * 86400;
@@ -149,13 +149,39 @@
   }
   function font(px, weight = 400) { return `${weight} ${px * ui.scale}px ui-monospace, "SF Mono", Menlo, Consolas, monospace`; }
 
-  function drawGrid() {
+  // Sky colour by the Sun's elevation: night (below -18°), twilight, day. Day stops at a mid blue
+  // so the pass colours and white labels stay readable.
+  const SKY = [[-90, [10, 16, 30]], [-18, [10, 16, 30]], [-12, [16, 26, 48]], [-6, [26, 42, 72]], [0, [46, 74, 116]], [8, [60, 100, 150]], [90, [66, 112, 166]]];
+  function skyRgb(el) {
+    for (let k = 1; k < SKY.length; k++) {
+      const [e1, c1] = SKY[k - 1], [e2, c2] = SKY[k];
+      if (el <= e2) { const f = Math.max(0, (el - e1) / (e2 - e1)); return c1.map((v, j) => Math.round(v + f * (c2[j] - v))); }
+    }
+    return SKY[SKY.length - 1][1];
+  }
+  let dayLevel = 0;   // 0 night … 1 full day; lightens idle tracks and grid lines in daylight
+  function drawGrid(sun) {
     const { cx, cy, R } = geo;
+    const sunEl = sun ? sun[1] : -90;
+    dayLevel = Math.min(1, Math.max(0, (sunEl + 6) / 14));
+    const rgb = skyRgb(sunEl);
+    ctx.save();
+    ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2);
+    ctx.fillStyle = `rgb(${rgb.join(',')})`; ctx.fill();
+    ctx.clip();
+    if (sun && sunEl > -8) {   // glow around the Sun, also lighting the horizon just before sunrise / after sunset
+      const [sx, sy] = proj(sun[0], Math.max(sunEl, -8));
+      const g = ctx.createRadialGradient(sx, sy, 0, sx, sy, R * 0.75);
+      const a = 0.28 * Math.min(1, (sunEl + 8) / 10);
+      g.addColorStop(0, `rgba(255,236,190,${a})`); g.addColorStop(1, 'rgba(255,236,190,0)');
+      ctx.fillStyle = g; ctx.fillRect(cx - R, cy - R, 2 * R, 2 * R);
+    }
+    ctx.restore();
+    ST_COLOR[0] = dayLevel > 0.5 ? '#b4c3d8' : C.idle;
     ctx.lineWidth = 1;
     ctx.strokeStyle = 'rgba(120,160,220,0.55)';
     ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.stroke();
-    ctx.fillStyle = 'rgba(20,32,56,0.35)'; ctx.fill();
-    ctx.strokeStyle = 'rgba(120,160,220,0.22)';
+    ctx.strokeStyle = dayLevel > 0.5 ? 'rgba(220,232,250,0.25)' : 'rgba(120,160,220,0.22)';
     ctx.setLineDash([3, 4]);
     for (const el of [30, 60]) { ctx.beginPath(); ctx.arc(cx, cy, R * (90 - el) / 90, 0, Math.PI * 2); ctx.stroke(); }
     ctx.setLineDash([1, 4]); ctx.strokeStyle = 'rgba(240,160,48,0.45)';
@@ -228,19 +254,36 @@
 
   function drawSunMoon(t) {
     const sun = azelAt('sun', t);
-    if (sun) {
-      if (sun[1] >= 0) {
-        const [x, y] = proj(sun[0], sun[1]);
-        ctx.fillStyle = '#ffe9a8'; ctx.beginPath(); ctx.arc(x, y, 7 * ui.scale, 0, Math.PI * 2); ctx.fill();
-        label(x, y + 14 * ui.scale, 'Sun', '#e8d9a8', 10, 400, 'center');
-      }
+    if (sun && sun[1] >= 0) {
+      const [x, y] = proj(sun[0], sun[1]), r = 13 * ui.scale;
+      const g = ctx.createRadialGradient(x, y, r * 0.6, x, y, r * 2.6);
+      g.addColorStop(0, 'rgba(255,233,168,0.55)'); g.addColorStop(1, 'rgba(255,233,168,0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r * 2.6, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#fff3c4'; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+      label(x, y + r + 9 * ui.scale, 'Sun', '#f3e6b8', 11, 600, 'center');
     }
     const moon = azelAt('moon', t);
     if (moon && moon[1] >= 0) {
-      const [x, y] = proj(moon[0], moon[1]);
-      ctx.fillStyle = '#9a9a9a'; ctx.beginPath(); ctx.arc(x, y, 6 * ui.scale, 0, Math.PI * 2); ctx.fill();
+      const [x, y] = proj(moon[0], moon[1]), r = 11 * ui.scale;
+      // Phase from the Sun-Earth-Moon angle (geocentric); lit side faces the Sun on the chart.
+      const ms = trackFor('moon'), ss = trackFor('sun');
+      const m = interp(ms, t).slice(), sn = interp(ss, t).slice();
+      const elong = Math.acos(Math.max(-1, Math.min(1, (m[0] * sn[0] + m[1] * sn[1] + m[2] * sn[2]) / (Math.hypot(...m) * Math.hypot(...sn)))));
+      const k = (1 - Math.cos(elong)) / 2;   // illuminated fraction
+      const [sx, sy] = sun ? proj(sun[0], sun[1]) : [x + 1, y];  // direction to the Sun on the chart (works below the horizon too)
+      const ang = Math.atan2(sy - y, sx - x);
+      ctx.save(); ctx.translate(x, y); ctx.rotate(ang);
+      ctx.fillStyle = '#3d4250'; ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#e6e6e0'; ctx.beginPath();
+      ctx.arc(0, 0, r, -Math.PI / 2, Math.PI / 2, false);                 // sunward half
+      if (k >= 0.5) ctx.ellipse(0, 0, r * (2 * k - 1), r, 0, Math.PI / 2, 3 * Math.PI / 2, false);   // gibbous: bulge away
+      else ctx.ellipse(0, 0, r * (1 - 2 * k), r, 0, Math.PI / 2, -Math.PI / 2, true);              // crescent: cut back
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(230,230,224,0.6)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+      return [moon[0], moon[1], r, Math.round(k * 100)];
     }
-    return moon && moon[1] >= 0 ? moon : null;
+    return null;
   }
 
   // Celestial equator and ecliptic (J2000), drawn where they are above the horizon.
@@ -276,8 +319,8 @@
   function render() {
     const t = clock.t;
     ctx.clearRect(0, 0, geo.w, geo.h);
-    drawGrid();
-    drawGreatCircle(t, 0, '#6fa8c8', 'equator', 0.18);
+    drawGrid(azelAt('sun', t));
+    drawGreatCircle(t, 0, dayLevel > 0.5 ? '#cfeaf8' : '#6fa8c8', 'equator', 0.18);
     drawGreatCircle(t, OBLIQUITY, '#c8b46f', 'ecliptic', 0.82);
     const moon = drawSunMoon(t);
     // current position and state for every object
@@ -347,7 +390,7 @@
       label(lx, ly, text, sel && !isSel ? 'rgba(170,182,204,0.55)' : col, 11, act.length ? 600 : 400);
       ctx.font = font(11, 600);
     }
-    if (moon) { const [x, y] = proj(moon[0], moon[1]); label(x, y + 13 * ui.scale, 'Moon', '#b9b9b9', 10, 400, 'center'); }
+    if (moon) { const [x, y] = proj(moon[0], moon[1]); label(x, y + moon[2] + 9 * ui.scale, `Moon ${moon[3]}%`, '#d8d8d2', 11, 600, 'center'); }
     canvas.setAttribute('aria-label', `Sky chart for ${site.name}: ${vis.length} spacecraft above the horizon, ${vis.filter((x) => x.s.code).length} scheduled here now`);
     return now;
   }
