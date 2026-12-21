@@ -138,23 +138,28 @@
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     geo.cx = geo.w / 2; geo.cy = geo.h / 2;
     geo.R = Math.max(Math.min(geo.w, geo.h) / 2 - 26 * ui.scale, 20);
-    // Corner vignettes fill the space beside the circle; hidden when it is too narrow (e.g. portrait).
-    const side = (geo.w - 2 * (geo.R + 26 * ui.scale)) / 2, size = Math.min(side - 4, (geo.h - 8) / 2, 320);
-    const corner = { 'vig-tl': ['left', 'top'], 'vig-tr': ['right', 'top'], 'vig-bl': ['left', 'bottom'], 'vig-br': ['right', 'bottom'] };
-    document.querySelectorAll('.vig').forEach((v) => {
-      const [h, vv] = corner[v.id];
-      Object.assign(v.style, { position: 'absolute', left: '', right: '', top: '', bottom: '', opacity: '0.25', pointerEvents: 'none' });
-      v.style[h] = '0'; v.style[vv] = '0';
-      v.style.display = size >= 90 ? 'block' : 'none';
-      v.style.width = v.style.height = `${Math.round(size)}px`;
-    });
-    drawStars(size >= 90 ? size : 0);
+    // Illustrated frame: on wide screens, fit it in the chart area and put the sky circle inside its ring.
+    const fr = $('frame'), useFrame = !SMALL.matches && geo.w >= 700 && geo.w / geo.h >= 1.15;
+    geo.labelR = geo.R + 9 * ui.scale;
+    if (useFrame) {
+      const k = Math.min(geo.w / FRAME.w, geo.h / FRAME.h), fw = FRAME.w * k, fh = FRAME.h * k;
+      const left = (geo.w - fw) / 2, top = (geo.h - fh) / 2;
+      Object.assign(fr.style, { display: 'block', position: 'absolute', left: `${left}px`, top: `${top}px`, width: `${fw}px`, height: `${fh}px` });
+      geo.cx = left + FRAME.cx * k; geo.cy = top + FRAME.cy * k;
+      geo.R = FRAME.rSky * k; geo.labelR = FRAME.rLabel * k;
+    } else fr.style.display = 'none';
+    geo.framed = useFrame;
+    drawStars(0);
     const btns = document.querySelector('#controls .buttons');
     document.body.classList.toggle('stack-controls', !!btns && btns.scrollWidth > innerWidth * 0.5);
     dirty = true;
   }
-  // Background starfield in the vignettes' engraved style and density, so the corners and the
-  // space around the chart read as one picture. Fixed seed: the stars stay put between redraws.
+  // Frame artwork geometry, in its own pixels: size, ring centre, sky radius inside the
+  // degree band, and the radius for the compass letters (in the dark band).
+  const FRAME = { w: 2004, h: 1331, cx: 1002, cy: 665, rSky: 622, rLabel: 638 };
+  const SMALL = matchMedia('(max-width: 820px), (max-height: 500px)');
+  // Background starfield in an engraved style (narrow screens, and the margins around the frame).
+  // Fixed seed: the stars stay put between redraws.
   const INK = '#e3d3ab';
   function drawStars(vigSize) {
     const sc = $('stars'), dpr = Math.min(devicePixelRatio || 1, 2);
@@ -233,8 +238,8 @@
     ctx.setLineDash([]);
     ctx.strokeStyle = 'rgba(120,160,220,0.12)';
     for (let az = 0; az < 360; az += 30) { const [x, y] = proj(az, 0); ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(x, y); ctx.stroke(); }
-    ctx.fillStyle = '#7f90ad'; ctx.font = font(12, 600); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    for (const [az, l] of [[0, 'N'], [90, 'E'], [180, 'S'], [270, 'W']]) { const [x, y] = proj(az, -9 * 90 / R * ui.scale); ctx.fillText(l, x, y); }
+    ctx.fillStyle = geo.framed ? '#d9b46c' : '#7f90ad'; ctx.font = font(12, 600); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    for (const [az, l] of [[0, 'N'], [90, 'E'], [180, 'S'], [270, 'W']]) { const [x, y] = proj(az, 90 - 90 * (geo.labelR || R + 9 * ui.scale) / R); ctx.fillText(l, x, y); }
     ctx.font = font(10); ctx.fillStyle = 'rgba(127,144,173,0.8)'; ctx.textAlign = 'left';
     for (const el of [30, 60]) { const [x, y] = proj(180 + 8, el); ctx.fillText(`${el}°`, x + 3, y); }
   }
